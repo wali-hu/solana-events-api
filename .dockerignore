@@ -1,0 +1,11 @@
+target
+.git
+.github
+.env
+.env.*
+!.env.example
+.claude
+CLAUDE.md
+tests
+docs
+*.md

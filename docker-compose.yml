@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: events
+      POSTGRES_PASSWORD: events
+      POSTGRES_DB: events
+    ports:
+      - "55432:5432" # host port 55432 avoids clashing with a local Postgres on 5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U events -d events"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build: .
+    image: solana-events-api:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Optional: SOLANA_RPC_HTTP_URL / SOLANA_RPC_WS_URL (e.g. a Helius devnet key) and other overrides.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://events:events@postgres:5432/events
+      BIND_ADDR: 0.0.0.0:8080
+    ports:
+      - "8080:8080"
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
