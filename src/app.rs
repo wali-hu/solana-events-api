@@ -511,18 +511,27 @@ pub async fn run(config: Config) -> i32 {
     info!(addr = %config.bind_addr, "listening");
 
     let mut server = tokio::spawn(serve(tcp, router(state), shutdown.clone().cancelled_owned()));
-    tokio::select! {
-        _ = shutdown.cancelled() => {}
+    // After a signal both branches can be ready at once (graceful shutdown resolves the server
+    // future right after cancellation): prefer the shutdown branch, and treat a server exit as
+    // unexpected only if no shutdown was requested.
+    let server_finished = tokio::select! {
+        biased;
+        _ = shutdown.cancelled() => false,
         res = &mut server => {
-            error!(result = ?res, "server stopped unexpectedly");
-            shutdown.cancel();
-            return 1;
+            if !shutdown.is_cancelled() {
+                error!(result = ?res, "server stopped unexpectedly");
+                shutdown.cancel();
+                return 1;
+            }
+            true
         }
-    }
+    };
 
     let grace = Duration::from_secs(config.shutdown_grace_secs);
     let drained = tokio::time::timeout(grace, async {
-        let _ = server.await;
+        if !server_finished {
+            let _ = server.await;
+        }
         // axum does not track upgraded connections: wait for every stream to send its Close frame
         streams.close();
         streams.wait().await;

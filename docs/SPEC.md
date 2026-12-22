@@ -704,3 +704,9 @@ high-severity findings and 11 medium/low ones:
 | 9 | Malformed instruction rejects whole tx; undecodable Tokenkeg instruction not counted | Answered in §9 |
 | 10 | Listener never pinged; quiet filters reconnect every 60 s | Fixed: ping every 20 s, idle detection on last message |
 | 11 | Subscription id only logged; invalid CORS header values dropped silently; invalid `RUST_LOG` silent | CORS validated at config (`adv_cors_origin_with_control_characters_is_rejected`). Invalid `RUST_LOG` now warns on stderr. Subscription id answered in §9 |
+
+### Post-delivery fix (2026-12-22)
+
+| # | Finding | Outcome |
+|---|---|---|
+| 12 | CI flake: `r20_sigint_closes_streams_and_exits_0` exited 1. After SIGINT, the shutdown branch and the finished-server branch of `run()`'s `select!` were both ready, and tokio picked one at random ("server stopped unexpectedly result=Ok(Ok(()))") | Fixed in `app::run`: the `select!` is `biased` toward shutdown, and a server exit counts as unexpected only when no shutdown was requested. The test is unchanged; the process suite passed 15/15 consecutive runs locally |
