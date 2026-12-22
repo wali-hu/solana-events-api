@@ -256,7 +256,11 @@ async fn adv_ingest_is_serialized_by_the_ingest_lock(pool: PgPool) {
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!ingest.is_finished(), "ingest must wait for the lock");
     holder.commit().await.unwrap();
-    let inserted = tokio::time::timeout(Duration::from_secs(3), ingest).await.unwrap().unwrap().unwrap();
+    let inserted = tokio::time::timeout(Duration::from_secs(3), ingest)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
     assert_eq!(inserted.len(), 1);
 }
 
@@ -271,8 +275,14 @@ fn adv_transient_rpc_codes_and_db_outages_are_retried() {
     let permanent = rpc_error(&json!({"code": -32602, "message": "invalid params"}));
     assert!(matches!(permanent, FetchError::Rpc(_)));
     assert_eq!(retry_decision(0, &permanent), RetryDecision::GiveUp);
-    assert_eq!(retry_decision(0, &FetchError::Db("pool timed out".into())), RetryDecision::Retry);
-    assert_eq!(retry_decision(4, &FetchError::Db("pool timed out".into())), RetryDecision::GiveUp);
+    assert_eq!(
+        retry_decision(0, &FetchError::Db("pool timed out".into())),
+        RetryDecision::Retry
+    );
+    assert_eq!(
+        retry_decision(4, &FetchError::Db("pool timed out".into())),
+        RetryDecision::GiveUp
+    );
 }
 
 /// Review #7: a panicking handler yields the §3 JSON 500, not a dropped connection.
@@ -307,7 +317,11 @@ fn adv_cors_origin_with_control_characters_is_rejected() {
 /// Review #6: SIGTERM while the database is still unreachable (startup retry loop) exits 0 promptly.
 #[test]
 fn adv_sigterm_during_startup_exits_cleanly() {
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
     let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_solana-events-api"))
         .env_clear()
         .env("DATABASE_URL", "postgres://u:p@127.0.0.1:1/db")
@@ -318,13 +332,20 @@ fn adv_sigterm_during_startup_exits_cleanly() {
         .spawn()
         .unwrap();
     std::thread::sleep(Duration::from_millis(800));
-    std::process::Command::new("kill").arg("-TERM").arg(child.id().to_string()).status().unwrap();
+    std::process::Command::new("kill")
+        .arg("-TERM")
+        .arg(child.id().to_string())
+        .status()
+        .unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(3);
     let status = loop {
         if let Some(s) = child.try_wait().unwrap() {
             break s;
         }
-        assert!(std::time::Instant::now() < deadline, "did not exit after SIGTERM during startup");
+        assert!(
+            std::time::Instant::now() < deadline,
+            "did not exit after SIGTERM during startup"
+        );
         std::thread::sleep(Duration::from_millis(50));
     };
     assert_eq!(status.code(), Some(0));
